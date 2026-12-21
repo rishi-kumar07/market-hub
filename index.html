@@ -3,46 +3,77 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Market Hub</title>
 <style>
-:root{--bg:#f3f6f8;--fg:#10222e;--dim:#566b78;--line:#cbd7de;--acc:#0b6e8a;--hit:#ffe27a;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1d26;--fg:#e5eef2;--dim:#93a9b5;--line:#27404f;--acc:#5cc4df;--hit:#6d5a0c;color-scheme:dark}}
-body{margin:0 auto;max-width:760px;padding:16px;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
-h1{font-size:2.4rem;margin:16px 0 0;line-height:1.1}
-input{box-sizing:border-box;width:100%;padding:12px;margin:12px 0;font:inherit;background:transparent;color:inherit;border:2px solid var(--acc);border-radius:6px}
-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
-button{font:inherit;padding:4px 12px;border:1px solid var(--line);border-radius:20px;background:transparent;color:inherit;cursor:pointer}
-button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
-article{padding:12px 0;border-bottom:1px solid var(--line)}
+:root{--bg:#eef2f5;--card:#fff;--fg:#0f2029;--dim:#5a6e79;--line:#d3dee4;--acc:#08718f;--hit:#ffe27a;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0b161d;--card:#12232d;--fg:#e6eff3;--dim:#90a8b4;--line:#233c4a;--acc:#4fc3e0;--hit:#6d5a0c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:12px 20px;background:var(--card);border-bottom:3px solid var(--acc)}
+header b{font-size:1.3rem}
+header input{flex:1;min-width:200px}
+input{font:inherit;width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit}
+.wrap{display:grid;grid-template-columns:250px minmax(0,1fr) 280px;gap:16px;padding:16px 20px}
+aside{position:sticky;top:80px;align-self:start;max-height:calc(100vh - 96px);overflow:auto}
+section,article,details{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:10px;padding:12px 14px}
+summary{cursor:pointer;font-weight:600}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:0;border-radius:5px}
+.nav button{display:flex;justify-content:space-between;width:100%;text-align:left;padding:4px 8px}
+.nav button:hover{background:var(--bg)}
+button[aria-pressed=true],.nav button[aria-pressed=true]{background:var(--acc);color:var(--card)}
+.tags button{border:1px solid var(--line);font-size:12px;padding:1px 8px;margin:6px 6px 0 0}
+h1{margin:0 0 4px;font-size:1.8rem}
+h2{font-size:1rem;margin:0 0 6px}
 a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
-small,p{color:var(--dim)}mark{background:var(--hit);color:inherit}
-p a{color:var(--acc);margin-right:14px}
+article>a{font-size:1.05rem}
+small{color:var(--dim)}mark{background:var(--hit);color:inherit}
+#links a{color:var(--acc);margin-right:14px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr;padding:10px}aside{position:static;max-height:300px}main{order:-1}header{position:static}}
 </style></head><body>
-<h1 id="head">All news</h1><small id="upd"></small>
-<input id="q" type="search" placeholder="Search Bitcoin, Nvidia, Elon" aria-label="Search headlines">
-<nav id="assets"></nav><nav id="people"></nav><p id="social"></p><main id="list">Loading news.</main>
+<header><b>Market Hub</b><input id="q" type="search" placeholder="Search all headlines" aria-label="Search headlines"><small id="upd"></small></header>
+<div class="wrap">
+<aside class="nav"><input id="fa" type="search" placeholder="Find a coin or stock" aria-label="Find a coin or stock"><div id="assets"></div></aside>
+<main><section><h1 id="head">All news</h1><small id="count"></small><div id="links"></div></section><div id="list">Loading news.</div><button id="more" hidden>Show more</button></main>
+<aside class="nav"><section><h2>Most in the news, 24 hours</h2><div id="trend"></div></section><input id="fp" type="search" placeholder="Find a person" aria-label="Find a person"><div id="people"></div></aside>
+</div>
 <script>
-let data, tag="";
+let data, tag="", limit=50;
 const $=id=>document.getElementById(id);
 const esc=s=>s.replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const mark=(s,q)=>q?s.split(new RegExp("("+q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","ig")).map((p,i)=>i%2?"<mark>"+esc(p)+"</mark>":esc(p)).join(""):esc(s);
-function show(){
-  const q=$("q").value.trim();
-  $("head").textContent=tag||"All news";
-  const e=encodeURIComponent(tag||q);
-  $("social").innerHTML=e?`<a target="_blank" rel="noopener" href="https://x.com/search?q=${e}&f=live">Latest posts on X</a><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${e}">YouTube</a><a target="_blank" rel="noopener" href="https://www.reddit.com/search/?q=${e}&sort=new">Reddit</a>`:"";
-  document.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.textContent===tag));
-  const rows=data.items.filter(x=>(!tag||x.tags.includes(tag))&&(x.title+" "+x.tags.join(" ")).toLowerCase().includes(q.toLowerCase())).slice(0,100);
-  $("list").innerHTML=rows.map(x=>`<article><a target="_blank" rel="noopener" href="${/^https:/.test(x.link)?esc(x.link):"#"}">${mark(x.title,q)}</a><br><small>${esc(x.source)}, ${new Date(x.time).toLocaleString()}</small></article>`).join("")||"No matching headlines. Try another word or clear the filter.";
+const ago=t=>{const m=Math.max(0,(Date.now()-new Date(t))/60000|0);return m<60?m+" min ago":m<1440?(m/60|0)+" h ago":(m/1440|0)+" d ago"};
+const btn=(n,c)=>`<button data-tag="${esc(n)}" aria-pressed="${n===tag}"><span>${esc(n)}</span>${c===undefined?"":`<small>${c}</small>`}</button>`;
+function nav(kind,filter){
+  const f=$(filter).value.toLowerCase(), count={};
+  data.items.forEach(x=>x.tags.forEach(t=>count[t]=(count[t]||0)+1));
+  $(kind).innerHTML=Object.entries(data[kind]).map(([g,names],i)=>{
+    const hit=names.filter(n=>n.toLowerCase().includes(f));
+    return hit.length?`<details ${i===0||f||hit.includes(tag)?"open":""}><summary>${esc(g)}</summary>${hit.map(n=>btn(n,count[n]||0)).join("")}</details>`:""}).join("");
 }
+function trend(){
+  const c={};
+  data.items.filter(x=>Date.now()-new Date(x.time)<864e5).forEach(x=>x.tags.forEach(t=>c[t]=(c[t]||0)+1));
+  $("trend").innerHTML=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([n,v])=>btn(n,v)).join("")||"<small>Nothing yet.</small>";
+}
+function show(){
+  const q=$("q").value.trim(), e=encodeURIComponent(tag||q);
+  $("head").textContent=tag||"All news";
+  $("links").innerHTML=e?[["X posts","https://x.com/search?f=live&q="],["YouTube","https://www.youtube.com/results?search_query="],["Reddit","https://www.reddit.com/search/?sort=new&q="],["Chart","https://www.tradingview.com/search/?query="]].map(([n,u])=>`<a target="_blank" rel="noopener" href="${u+e}">${n}</a>`).join(""):"";
+  const rows=data.items.filter(x=>(!tag||x.tags.includes(tag))&&(x.title+" "+x.tags.join(" ")).toLowerCase().includes(q.toLowerCase()));
+  $("count").textContent=rows.length+" headlines from the past 7 days";
+  $("list").innerHTML=rows.slice(0,limit).map(x=>`<article><a target="_blank" rel="noopener" href="${/^https:/.test(x.link)?esc(x.link):"#"}">${mark(x.title,q)}</a><br><small>${esc(x.source)}, ${ago(x.time)}</small><div class="tags">${x.tags.slice(0,4).map(t=>btn(t)).join("")}</div></article>`).join("")||"<article>No matching headlines. Try another word or clear the filter.</article>";
+  $("more").hidden=rows.length<=limit;
+}
+function all(){nav("assets","fa");nav("people","fp");trend();show()}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-tag]");if(b){tag=tag===b.dataset.tag?"":b.dataset.tag;limit=50;all();scrollTo(0,0)}});
+$("more").onclick=()=>{limit+=50;show()};
+$("q").oninput=()=>{limit=50;data&&show()};
+$("fa").oninput=()=>data&&nav("assets","fa");
+$("fp").oninput=()=>data&&nav("people","fp");
 async function load(){
   try{
     data=await (await fetch("data.json?"+Date.now())).json();
     $("upd").textContent="Updated "+new Date(data.updated).toLocaleString();
-    for(const k of ["assets","people"]){
-      $(k).replaceChildren(...data[k].map(n=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{tag=tag===n?"":n;show()};return b}));
-    }
-    show();
-  }catch(e){if(!data)$("list").textContent="News data isn't available yet. Run fetch.py, then reload."}
+    all();
+  }catch(e){if(!data)$("list").textContent="News data isn't available yet. Check the Actions run, then reload."}
 }
-$("q").oninput=()=>data&&show();
 load();setInterval(load,600000);
 </script></body></html>

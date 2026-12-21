@@ -21,28 +21,32 @@ def get(query):
 
 def main():
     cfg = json.load(open("config.json"))
-    items, names = {}, list(cfg["people"]) + list(cfg["assets"])
-    for name, query in {**cfg["people"], **cfg["assets"]}.items():
+    queries = {}
+    for kind in ("assets", "people"):
+        for group in cfg[kind].values():
+            queries.update(group)
+    items, failed = {}, 0
+    for name, query in queries.items():
         try:
-            found = sorted(get(query), key=lambda x: x["time"], reverse=True)[:40]
+            found = sorted(get(query), key=lambda x: x["time"], reverse=True)[:20]
         except Exception as e:
             print("Failed:", name, e)
-            continue
+            failed += 1
+            found = []
         for x in found:
             items.setdefault(x["link"], {**x, "tags": []})["tags"].append(name)
-        time.sleep(1)
-    if not items:
-        raise SystemExit("No news fetched; keeping the last published site.")
-    # also tag any name mentioned in the headline
+        time.sleep(1.5)
+    if failed > len(queries) / 2 or not items:
+        raise SystemExit("Too many failures; keeping the last published site.")
+    patterns = {n: re.compile(rf"(?<!\w){re.escape(n)}(?!\w)", re.I) for n in queries}
     for x in items.values():
-        for n in names:
-            if n not in x["tags"] and re.search(rf"\b{re.escape(n)}\b", x["title"], re.I):
-                x["tags"].append(n)
+        x["tags"] += [n for n, p in patterns.items() if n not in x["tags"] and p.search(x["title"])]
     json.dump({"updated": datetime.now(timezone.utc).isoformat(),
-               "people": list(cfg["people"]), "assets": list(cfg["assets"]),
+               "people": {g: list(v) for g, v in cfg["people"].items()},
+               "assets": {g: list(v) for g, v in cfg["assets"].items()},
                "items": sorted(items.values(), key=lambda x: x["time"], reverse=True)},
-              open("data.json", "w"))
-    print("Saved", len(items), "items")
+              open("data.json", "w"), separators=(",", ":"))
+    print("Saved", len(items), "items,", failed, "failed")
 
 if __name__ == "__main__":
     main()
