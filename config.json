@@ -1,0 +1,4 @@
+{
+  "people": {"Elon Musk": "\"Elon Musk\"", "Jensen Huang": "\"Jensen Huang\"", "Bill Gates": "\"Bill Gates\"", "Mark Zuckerberg": "\"Mark Zuckerberg\"", "Mukesh Ambani": "\"Mukesh Ambani\"", "Michael Saylor": "\"Michael Saylor\""},
+  "assets": {"Bitcoin": "Bitcoin", "Ethereum": "Ethereum crypto", "Nifty 50": "Nifty 50", "Nvidia": "Nvidia stock", "Tesla": "Tesla stock", "Reliance": "Reliance Industries shares"}
+}
