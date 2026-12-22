@@ -15,7 +15,7 @@ jobs:
     environment: github-pages
     steps:
       - uses: actions/checkout@v4
-      - run: python3 fetch.py && mkdir site && cp index.html data.json site/
+      - run: python3 fetch.py && mkdir site && cp index.html og-image.png data.json site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
